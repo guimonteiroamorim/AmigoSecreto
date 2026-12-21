@@ -36,8 +36,9 @@ nb-configuration.xml
 *.orig
 *.rej
 
-# Local environment
+# Local environment & generated Keycloak realm with real secrets
 .env
+deploy/keycloak/realm-amigo-secreto.json
 
 # Plugin directory
 /.quarkus/cli/plugins/

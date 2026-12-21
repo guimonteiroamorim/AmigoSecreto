@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: amigo-secreto-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-amigo_secreto}
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    # Sem portas publicas: acessivel apenas na rede interna app_net (postgres:5432).
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: amigo-secreto-keycloak
+    restart: unless-stopped
+    command:
+      - start
+      - --import-realm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:?Defina POSTGRES_USER no .env}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?Defina KC_BOOTSTRAP_ADMIN_USERNAME no .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Defina KC_BOOTSTRAP_ADMIN_PASSWORD no .env}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # Modo single-node: evita descoberta de cluster JGroups/Infinispan e garante reinicios limpos
+      KC_CACHE: local
+    # Keycloak 100% invisivel ao usuario final: isolado na rede interna app_net (sem ports publicas).
+    # Descomente APENAS temporariamente para debug local:
+    # ports:
+    #   - "127.0.0.1:8080:8080"
+    volumes:
+      # IMPORTANTE: execute ./deploy/scripts/setup-keycloak.sh ANTES do docker compose up -d
+      # para evitar que o Docker crie um diretorio vazio no lugar deste arquivo.
+      - ./deploy/keycloak/realm-amigo-secreto.json:/opt/keycloak/data/import/realm-amigo-secreto.json:ro
+    networks:
+      - app_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n' >&3 && while IFS= read -r line <&3 || [ -n \"$$line\" ]; do [[ \"$$line\" == *'\"status\": \"UP\"'* || \"$$line\" == *'\"status\":\"UP\"'* ]] && exit 0; done; exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+networks:
+  app_net:
+    driver: bridge
+
+volumes:
+  postgres_data:

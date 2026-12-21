@@ -1,0 +1,44 @@
+# =============================================================================
+# Override EXCLUSIVO para desenvolvimento local (./mvnw quarkus:dev)
+# Mantem docker-compose.yml principal intacto (sem portas publicas).
+# Uso: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Todas as portas ficam restritas a 127.0.0.1 (loopback local).
+# =============================================================================
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  keycloak:
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: amigo-secreto-rustfs-dev
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rustfs_dev_data:/data
+    networks:
+      - app_net
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: amigo-secreto-mailpit-dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks:
+      - app_net
+
+volumes:
+  rustfs_dev_data:
