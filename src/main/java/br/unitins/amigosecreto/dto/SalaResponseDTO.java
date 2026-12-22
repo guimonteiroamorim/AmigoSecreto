@@ -12,6 +12,7 @@ public record SalaResponseDTO(
     Long id,
     String nome,
     String descricao,
+    String organizadorNome,
     String codigoConvite,
     OffsetDateTime prazoConfirmacao,
     StatusSala status,
@@ -81,10 +82,12 @@ public record SalaResponseDTO(
         boolean encerrado = sala.getStatus() != StatusSala.ABERTA
             || (sala.getPrazoConfirmacao() != null
                 && !sala.getPrazoConfirmacao().isAfter(OffsetDateTime.now(ZoneOffset.UTC)));
+        String organizadorNome = sala.getCriadoPor() != null ? sala.getCriadoPor().getNomeCompleto() : null;
         return new SalaResponseDTO(
             sala.getId(),
             sala.getNome(),
             sala.getDescricao(),
+            organizadorNome,
             incluirCodigoConvite ? sala.getCodigoConvite() : null,
             sala.getPrazoConfirmacao(),
             sala.getStatus(),

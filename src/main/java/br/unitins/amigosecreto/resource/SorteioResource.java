@@ -49,6 +49,16 @@ public class SorteioResource {
     }
 
     /**
+     * Registra a primeira revelacao (idempotente) para controlar animacao de suspense na 1a vez.
+     */
+    @POST
+    @Path("/meu/revelar")
+    public MeuSorteioResponseDTO revelarMeu(@PathParam("salaId") Long salaId) {
+        Usuario usuario = usuarioAutenticadoService.exigirUsuarioAtivo();
+        return sorteioService.revelarMeuSorteio(salaId, usuario);
+    }
+
+    /**
      * Exclusivo do Admin do Sistema (ADMIN global) para suporte/testes.
      * Organizadores da sala (ADMIN_SALA) recebem 403 para preservar o sigilo da brincadeira.
      */

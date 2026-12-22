@@ -21,6 +21,19 @@ public interface AdminUsuarioService {
         int pageSize
     );
 
+    default PageResponse<UsuarioAdminResponseDTO> listarFiltrado(
+        Long salaId,
+        PapelUsuario papel,
+        Boolean ativo,
+        boolean incluirTestes,
+        boolean somenteOrganizadores,
+        String busca,
+        int page,
+        int pageSize
+    ) {
+        return listarFiltrado(salaId, papel, ativo, incluirTestes, busca, page, pageSize);
+    }
+
     UsuarioAdminResponseDTO criarUsuario(AdminCriarUsuarioRequestDTO dto, Usuario admin);
 
     UsuarioAdminResponseDTO editarUsuario(Long usuarioId, AdminEditarUsuarioRequestDTO dto, Usuario admin);

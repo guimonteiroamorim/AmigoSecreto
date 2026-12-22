@@ -72,9 +72,22 @@ public class UsuarioRepository implements PanacheRepository<Usuario> {
         int page,
         int pageSize
     ) {
+        return listarAdminFiltrado(salaId, papel, ativo, incluirTestes, false, busca, page, pageSize);
+    }
+
+    public List<Usuario> listarAdminFiltrado(
+        Long salaId,
+        PapelUsuario papel,
+        Boolean ativo,
+        boolean incluirTestes,
+        boolean somenteOrganizadores,
+        String busca,
+        int page,
+        int pageSize
+    ) {
         StringBuilder jpql = new StringBuilder("SELECT u FROM Usuario u WHERE 1=1");
         var params = new java.util.HashMap<String, Object>();
-        aplicarFiltrosAdmin(jpql, params, salaId, papel, ativo, incluirTestes, busca);
+        aplicarFiltrosAdmin(jpql, params, salaId, papel, ativo, incluirTestes, somenteOrganizadores, busca);
         jpql.append(" ORDER BY lower(u.nomeCompleto) ASC");
 
         var q = getEntityManager().createQuery(jpql.toString(), Usuario.class);
@@ -89,9 +102,20 @@ public class UsuarioRepository implements PanacheRepository<Usuario> {
         boolean incluirTestes,
         String busca
     ) {
+        return contarAdminFiltrado(salaId, papel, ativo, incluirTestes, false, busca);
+    }
+
+    public long contarAdminFiltrado(
+        Long salaId,
+        PapelUsuario papel,
+        Boolean ativo,
+        boolean incluirTestes,
+        boolean somenteOrganizadores,
+        String busca
+    ) {
         StringBuilder jpql = new StringBuilder("SELECT COUNT(u) FROM Usuario u WHERE 1=1");
         var params = new java.util.HashMap<String, Object>();
-        aplicarFiltrosAdmin(jpql, params, salaId, papel, ativo, incluirTestes, busca);
+        aplicarFiltrosAdmin(jpql, params, salaId, papel, ativo, incluirTestes, somenteOrganizadores, busca);
 
         var q = getEntityManager().createQuery(jpql.toString(), Long.class);
         params.forEach(q::setParameter);
@@ -105,6 +129,7 @@ public class UsuarioRepository implements PanacheRepository<Usuario> {
         PapelUsuario papel,
         Boolean ativo,
         boolean incluirTestes,
+        boolean somenteOrganizadores,
         String busca
     ) {
         if (!incluirTestes) {
@@ -125,6 +150,14 @@ public class UsuarioRepository implements PanacheRepository<Usuario> {
         if (salaId != null) {
             jpql.append(" AND EXISTS (SELECT 1 FROM ParticipacaoSala ps WHERE ps.sala.id = :salaId AND ps.usuario.id = u.id AND ps.ativo = true)");
             params.put("salaId", salaId);
+        }
+        if (somenteOrganizadores) {
+            if (salaId != null) {
+                jpql.append(" AND EXISTS (SELECT 1 FROM ParticipacaoSala psOrg WHERE psOrg.sala.id = :salaId AND psOrg.usuario.id = u.id AND psOrg.ativo = true AND psOrg.sala.ativo = true AND (psOrg.papelSala = :papelAdminSala OR psOrg.sala.criadoPor.id = u.id))");
+            } else {
+                jpql.append(" AND EXISTS (SELECT 1 FROM ParticipacaoSala psOrg WHERE psOrg.usuario.id = u.id AND psOrg.ativo = true AND psOrg.sala.ativo = true AND (psOrg.papelSala = :papelAdminSala OR psOrg.sala.criadoPor.id = u.id))");
+            }
+            params.put("papelAdminSala", br.unitins.amigosecreto.model.PapelSala.ADMIN_SALA);
         }
     }
 }

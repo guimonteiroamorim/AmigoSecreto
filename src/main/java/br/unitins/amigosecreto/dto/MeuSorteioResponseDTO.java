@@ -10,8 +10,11 @@ import java.time.OffsetDateTime;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MeuSorteioResponseDTO(
     Long salaId,
+    String descricaoSala,
     Integer rodada,
     OffsetDateTime sorteadoEm,
+    boolean jaRevelado,
+    OffsetDateTime primeiraRevelacaoEm,
     Long amigoUsuarioId,
     String nomeExibicao,
     boolean possuiFoto,
@@ -24,10 +27,14 @@ public record MeuSorteioResponseDTO(
         boolean temFoto = portfolioSorteado != null && portfolioSorteado.possuiFoto();
         String nome = portfolioSorteado != null ? portfolioSorteado.getNomeExibicao() : sorteado.getNomeCompleto();
         String fotoUrl = temFoto ? "/api/salas/" + sala.getId() + "/portfolios/" + sorteado.getId() + "/foto" : null;
+        OffsetDateTime revelacaoEm = par.getPrimeiraRevelacaoEm();
         return new MeuSorteioResponseDTO(
             sala.getId(),
+            sala.getDescricao(),
             par.getRodada(),
             sala.getSorteadoEm(),
+            revelacaoEm != null,
+            revelacaoEm,
             sorteado.getId(),
             nome,
             temFoto,

@@ -44,13 +44,16 @@ public class AdminUsuarioResource {
         @QueryParam("papel") String papelRaw,
         @QueryParam("ativo") Boolean ativo,
         @QueryParam("incluirTestes") @DefaultValue("false") boolean incluirTestes,
+        @QueryParam("somenteOrganizadores") @DefaultValue("false") boolean somenteOrganizadores,
         @QueryParam("busca") String busca,
         @QueryParam("page") @DefaultValue("0") int page,
         @QueryParam("pageSize") @DefaultValue("50") int pageSize
     ) {
         usuarioAutenticadoService.exigirUsuarioAtivo();
         PapelUsuario papel = parsePapel(papelRaw);
-        return adminUsuarioService.listarFiltrado(salaId, papel, ativo, incluirTestes, busca, page, pageSize);
+        return adminUsuarioService.listarFiltrado(
+            salaId, papel, ativo, incluirTestes, somenteOrganizadores, busca, page, pageSize
+        );
     }
 
     @POST

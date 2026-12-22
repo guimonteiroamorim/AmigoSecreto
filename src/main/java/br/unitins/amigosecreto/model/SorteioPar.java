@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "sorteio_par")
@@ -25,6 +26,9 @@ public class SorteioPar extends DefaultEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "sorteado_id", nullable = false)
     private Usuario sorteado;
+
+    @Column(name = "primeira_revelacao_em")
+    private OffsetDateTime primeiraRevelacaoEm;
 
     public Sala getSala() {
         return sala;
@@ -56,5 +60,13 @@ public class SorteioPar extends DefaultEntity {
 
     public void setSorteado(Usuario sorteado) {
         this.sorteado = sorteado;
+    }
+
+    public OffsetDateTime getPrimeiraRevelacaoEm() {
+        return primeiraRevelacaoEm;
+    }
+
+    public void setPrimeiraRevelacaoEm(OffsetDateTime primeiraRevelacaoEm) {
+        this.primeiraRevelacaoEm = primeiraRevelacaoEm;
     }
 }

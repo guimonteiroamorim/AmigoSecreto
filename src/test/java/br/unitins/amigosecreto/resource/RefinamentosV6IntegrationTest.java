@@ -484,6 +484,85 @@ class RefinamentosV6IntegrationTest {
             .body("totalItems", greaterThanOrEqualTo(2))
             .body("items.acao", hasItem("CRIAR_USUARIO_ADMIN"))
             .body("items.acao", hasItem("EDITAR_USUARIO_ADMIN"));
+
+        // 7. GET /api/salas/{id} visto por Admin global em sala de terceiro: organizadorNome presente, sem vazar email/telefone, podeGerenciar=true e meuPapelNaSala=null
+        given()
+            .when()
+            .get("/api/salas/{id}", salaDeOutro)
+            .then()
+            .statusCode(200)
+            .body("organizadorNome", equalTo("Organizador Comum"))
+            .body("podeGerenciar", equalTo(true))
+            .body("meuPapelNaSala", org.hamcrest.Matchers.nullValue())
+            .body(not(containsString("org.v6@familia.local")))
+            .body(not(containsString("999900002")));
+
+        // 8. GET /api/admin/usuarios?somenteOrganizadores=true inclui ORG_KC e nao inclui Tia Clara (somente participante)
+        given()
+            .queryParam("salaId", salaDeOutro)
+            .queryParam("somenteOrganizadores", true)
+            .when()
+            .get("/api/admin/usuarios")
+            .then()
+            .statusCode(200)
+            .body("items.email", hasItem("org.v6@familia.local"))
+            .body("items.email", not(hasItem("clara.v6@familia.local")));
+    }
+
+    @Test
+    @TestSecurity(user = MEMBRO_A_KC, roles = "PARTICIPANTE")
+    void familiaExibeAdminSistemaESalasQueOrganizaSemVazarSalasAlheias() {
+        String nomeSalaComum = "Sala Comum Papeis " + UUID.randomUUID().toString().substring(0, 5);
+        String nomeSalaAlheiaOrg = "Sala Privada Org " + UUID.randomUUID().toString().substring(0, 5);
+        Long salaComumId = criarSalaDireta(ORG_KC, nomeSalaComum);
+        criarSalaDireta(ORG_KC, nomeSalaAlheiaOrg);
+        adicionarParticipanteConfirmado(salaComumId, MEMBRO_A_KC);
+        adicionarParticipanteConfirmado(salaComumId, ADMIN_KC);
+
+        // Detalhe da sala para participante mostra organizadorNome sem vazar email/telefone
+        given()
+            .when()
+            .get("/api/salas/{id}", salaComumId)
+            .then()
+            .statusCode(200)
+            .body("organizadorNome", equalTo("Organizador Comum"))
+            .body("meuPapelNaSala", equalTo("PARTICIPANTE"))
+            .body("podeGerenciar", equalTo(false))
+            .body(not(containsString("org.v6@familia.local")))
+            .body(not(containsString("999900002")));
+
+        // Familia sem filtro de sala: Organizador Comum tem salasQueOrganiza contendo nomeSalaComum, NUNCA nomeSalaAlheiaOrg
+        given()
+            .queryParam("busca", "Organizador Comum")
+            .when()
+            .get("/api/perfis/familia")
+            .then()
+            .statusCode(200)
+            .body("items[0].adminSistema", equalTo(false))
+            .body("items[0].salasQueOrganiza", hasItem(nomeSalaComum))
+            .body("items[0].salasQueOrganiza", not(hasItem(nomeSalaAlheiaOrg)))
+            .body(not(containsString("org.v6@familia.local")));
+
+        // Familia sem filtro de sala: Admin Global V6 tem adminSistema=true e nao organiza nomeSalaComum
+        given()
+            .queryParam("busca", "Admin Global V6")
+            .when()
+            .get("/api/perfis/familia")
+            .then()
+            .statusCode(200)
+            .body("items[0].adminSistema", equalTo(true))
+            .body("items[0].salasQueOrganiza", not(hasItem(nomeSalaComum)))
+            .body(not(containsString("admin.v6@familia.local")));
+
+        // Familia filtrada pela salaComumId: Organizador Comum aparece como organizador dela
+        given()
+            .queryParam("salaId", salaComumId)
+            .queryParam("busca", "Organizador Comum")
+            .when()
+            .get("/api/perfis/familia")
+            .then()
+            .statusCode(200)
+            .body("items[0].salasQueOrganiza", hasItem(nomeSalaComum));
     }
 
     private Long criarSalaDireta(String criadorKc, String nome) {

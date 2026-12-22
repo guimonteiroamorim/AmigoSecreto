@@ -9,6 +9,7 @@ import br.unitins.amigosecreto.exception.ConflictException;
 import br.unitins.amigosecreto.exception.ResourceNotFoundException;
 import br.unitins.amigosecreto.model.AcaoAuditoria;
 import br.unitins.amigosecreto.model.ConviteEmail;
+import br.unitins.amigosecreto.model.PapelSala;
 import br.unitins.amigosecreto.model.PapelUsuario;
 import br.unitins.amigosecreto.model.ParticipacaoSala;
 import br.unitins.amigosecreto.model.Portfolio;
@@ -74,20 +75,40 @@ public class AdminUsuarioServiceImpl implements AdminUsuarioService {
         int page,
         int pageSize
     ) {
+        return listarFiltrado(salaId, papel, ativo, incluirTestes, false, busca, page, pageSize);
+    }
+
+    @Override
+    @Transactional
+    public PageResponse<UsuarioAdminResponseDTO> listarFiltrado(
+        Long salaId,
+        PapelUsuario papel,
+        Boolean ativo,
+        boolean incluirTestes,
+        boolean somenteOrganizadores,
+        String busca,
+        int page,
+        int pageSize
+    ) {
         int safePage = PageResponse.sanitizePage(page);
         int safeSize = PageResponse.sanitizePageSize(pageSize);
 
         List<Usuario> usuarios = usuarioRepository.listarAdminFiltrado(
-            salaId, papel, ativo, incluirTestes, busca, safePage, safeSize
+            salaId, papel, ativo, incluirTestes, somenteOrganizadores, busca, safePage, safeSize
         );
-        long total = usuarioRepository.contarAdminFiltrado(salaId, papel, ativo, incluirTestes, busca);
+        long total = usuarioRepository.contarAdminFiltrado(
+            salaId, papel, ativo, incluirTestes, somenteOrganizadores, busca
+        );
 
         List<Long> ids = usuarios.stream().map(Usuario::getId).toList();
         Map<Long, List<UsuarioSalaResumoDTO>> salasPorUsuario = new HashMap<>();
         for (ParticipacaoSala ps : participacaoSalaRepository.listarAtivasPorUsuarios(ids)) {
+            boolean ehCriador = ps.getSala().getCriadoPor() != null
+                && ps.getSala().getCriadoPor().getId().equals(ps.getUsuario().getId());
+            PapelSala papelEfetivo = ehCriador ? PapelSala.ADMIN_SALA : ps.getPapelSala();
             salasPorUsuario
                 .computeIfAbsent(ps.getUsuario().getId(), k -> new ArrayList<>())
-                .add(new UsuarioSalaResumoDTO(ps.getSala().getId(), ps.getSala().getNome(), ps.getPapelSala()));
+                .add(new UsuarioSalaResumoDTO(ps.getSala().getId(), ps.getSala().getNome(), papelEfetivo));
         }
 
         List<UsuarioAdminResponseDTO> items = usuarios.stream()
@@ -258,7 +279,7 @@ public class AdminUsuarioServiceImpl implements AdminUsuarioService {
             AcaoAuditoria.ALTERAR_STATUS_USUARIO,
             "Usuario ID " + usuarioId + " desativado."
         );
-        return UsuarioAdminResponseDTO.valueOf(alvo);
+        return montarDtoComSalas(alvo);
     }
 
     @Override
@@ -274,7 +295,7 @@ public class AdminUsuarioServiceImpl implements AdminUsuarioService {
             AcaoAuditoria.ALTERAR_STATUS_USUARIO,
             "Usuario ID " + usuarioId + " reativado."
         );
-        return UsuarioAdminResponseDTO.valueOf(alvo);
+        return montarDtoComSalas(alvo);
     }
 
     @Override
@@ -316,7 +337,7 @@ public class AdminUsuarioServiceImpl implements AdminUsuarioService {
                     AcaoAuditoria.PROMOVER_ADMIN,
                     "Usuario ID " + usuarioId + " promovido para ADMIN por usuario ID " + admin.getId() + "."
                 );
-                return UsuarioAdminResponseDTO.valueOf(alvo);
+                return montarDtoComSalas(alvo);
             });
         } catch (RuntimeException ex) {
             try {
@@ -380,7 +401,7 @@ public class AdminUsuarioServiceImpl implements AdminUsuarioService {
                     AcaoAuditoria.REVOGAR_ADMIN,
                     "Papel ADMIN revogado do usuario ID " + usuarioId + " por usuario ID " + admin.getId() + "."
                 );
-                return UsuarioAdminResponseDTO.valueOf(alvo);
+                return montarDtoComSalas(alvo);
             });
         } catch (RuntimeException ex) {
             try {
@@ -394,6 +415,19 @@ public class AdminUsuarioServiceImpl implements AdminUsuarioService {
         // 3. Invalida imediatamente sessoes BFF ativas do usuario alvo (revogacao imediata)
         sessionStore.invalidarPorUsuarioId(usuarioId);
         return resultado;
+    }
+
+    private UsuarioAdminResponseDTO montarDtoComSalas(Usuario alvo) {
+        List<UsuarioSalaResumoDTO> salas = participacaoSalaRepository.listarAtivasPorUsuarios(List.of(alvo.getId()))
+            .stream()
+            .map(ps -> {
+                boolean ehCriador = ps.getSala().getCriadoPor() != null
+                    && ps.getSala().getCriadoPor().getId().equals(alvo.getId());
+                PapelSala papelEfetivo = ehCriador ? PapelSala.ADMIN_SALA : ps.getPapelSala();
+                return new UsuarioSalaResumoDTO(ps.getSala().getId(), ps.getSala().getNome(), papelEfetivo);
+            })
+            .toList();
+        return UsuarioAdminResponseDTO.valueOf(alvo, salas);
     }
 
     private Usuario buscarOuFalhar(Long usuarioId) {

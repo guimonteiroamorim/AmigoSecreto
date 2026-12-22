@@ -1,6 +1,7 @@
 package br.unitins.amigosecreto.dto;
 
 import br.unitins.amigosecreto.model.SorteioPar;
+import java.time.OffsetDateTime;
 
 public record SorteioAdminParResponseDTO(
     Long sorteadorId,
@@ -9,9 +10,12 @@ public record SorteioAdminParResponseDTO(
     Long sorteadoId,
     String sorteadoNome,
     String sorteadoEmail,
-    boolean ativo
+    boolean ativo,
+    boolean jaRevelado,
+    OffsetDateTime primeiraRevelacaoEm
 ) {
     public static SorteioAdminParResponseDTO valueOf(SorteioPar par) {
+        OffsetDateTime revelacaoEm = par.getPrimeiraRevelacaoEm();
         return new SorteioAdminParResponseDTO(
             par.getSorteador().getId(),
             par.getSorteador().getNomeCompleto(),
@@ -19,7 +23,9 @@ public record SorteioAdminParResponseDTO(
             par.getSorteado().getId(),
             par.getSorteado().getNomeCompleto(),
             par.getSorteado().getEmail(),
-            par.isAtivo()
+            par.isAtivo(),
+            revelacaoEm != null,
+            revelacaoEm
         );
     }
 }

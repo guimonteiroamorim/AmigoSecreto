@@ -138,6 +138,48 @@ public class ParticipacaoSalaRepository implements PanacheRepository<Participaca
             .getResultList();
     }
 
+    public List<String> listarNomesSalasEmComumOrganizadasPor(Long solicitanteId, Long alvoUsuarioId) {
+        return getEntityManager()
+            .createQuery(
+                """
+                SELECT DISTINCT ps1.sala.nome FROM ParticipacaoSala ps1
+                WHERE ps1.ativo = true
+                  AND ps1.sala.ativo = true
+                  AND ps1.usuario.id = :solicitanteId
+                  AND EXISTS (
+                      SELECT 1 FROM ParticipacaoSala ps2
+                      WHERE ps2.sala.id = ps1.sala.id
+                        AND ps2.usuario.id = :alvoId
+                        AND ps2.ativo = true
+                        AND (ps2.papelSala = :papelAdminSala OR ps1.sala.criadoPor.id = :alvoId)
+                  )
+                ORDER BY ps1.sala.nome ASC
+                """,
+                String.class
+            )
+            .setParameter("solicitanteId", solicitanteId)
+            .setParameter("alvoId", alvoUsuarioId)
+            .setParameter("papelAdminSala", br.unitins.amigosecreto.model.PapelSala.ADMIN_SALA)
+            .getResultList();
+    }
+
+    public List<Long> listarOrganizadorIdsDaSala(Long salaId) {
+        return getEntityManager()
+            .createQuery(
+                """
+                SELECT DISTINCT ps.usuario.id FROM ParticipacaoSala ps
+                WHERE ps.sala.id = :salaId
+                  AND ps.ativo = true
+                  AND ps.usuario.ativo = true
+                  AND (ps.papelSala = :papelAdminSala OR ps.sala.criadoPor.id = ps.usuario.id)
+                """,
+                Long.class
+            )
+            .setParameter("salaId", salaId)
+            .setParameter("papelAdminSala", br.unitins.amigosecreto.model.PapelSala.ADMIN_SALA)
+            .getResultList();
+    }
+
     public List<ParticipacaoSala> listarAtivasPorUsuarios(List<Long> usuarioIds) {
         if (usuarioIds == null || usuarioIds.isEmpty()) {
             return List.of();

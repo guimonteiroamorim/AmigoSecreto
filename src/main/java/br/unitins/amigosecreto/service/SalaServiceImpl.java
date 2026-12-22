@@ -58,6 +58,9 @@ public class SalaServiceImpl implements SalaService {
     @Inject
     AuditoriaService auditoriaService;
 
+    @Inject
+    HistoricoService historicoService;
+
     @Override
     @Transactional
     public SalaResponseDTO criar(SalaRequestDTO dto, Usuario criador) {
@@ -279,6 +282,9 @@ public class SalaServiceImpl implements SalaService {
                 "Sala excluida definitivamente pelo organizador: " + nomeSala
             );
 
+            // Se a sala ja teve sorteio, preserva o snapshot congelado marcando sala_excluida = true
+            historicoService.marcarSalaExcluida(salaId);
+
             em.createQuery("DELETE FROM SorteioPar sp WHERE sp.sala.id = :salaId").setParameter("salaId", salaId).executeUpdate();
             em.createQuery("DELETE FROM LogLembrete ll WHERE ll.sala.id = :salaId").setParameter("salaId", salaId).executeUpdate();
             em.createQuery("DELETE FROM ConfiguracaoLembreteSala c WHERE c.sala.id = :salaId").setParameter("salaId", salaId).executeUpdate();
@@ -371,7 +377,7 @@ public class SalaServiceImpl implements SalaService {
         boolean ehCriador = sala.getCriadoPor() != null && sala.getCriadoPor().getId().equals(usuario.getId());
         PapelSala meuPapel = (ehCriador || participacaoOpt.map(ps -> ps.getPapelSala() == PapelSala.ADMIN_SALA).orElse(false))
             ? PapelSala.ADMIN_SALA
-            : PapelSala.PARTICIPANTE;
+            : (participacaoOpt.isPresent() ? PapelSala.PARTICIPANTE : null);
         boolean podeGerenciar = isGlobalAdmin || meuPapel == PapelSala.ADMIN_SALA;
         boolean podeExcluir = ehCriador && !sala.isModoTeste();
 

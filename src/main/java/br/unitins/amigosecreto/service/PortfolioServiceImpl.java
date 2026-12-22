@@ -184,8 +184,17 @@ public class PortfolioServiceImpl implements PortfolioService {
             salaService.validarAcessoSala(salaId, solicitante, isAdmin);
             List<Portfolio> list = portfolioRepository.listarDaSalaPaginado(salaId, busca, safePage, safeSize);
             long total = portfolioRepository.contarDaSala(salaId, busca);
+            var organizadores = new java.util.HashSet<>(participacaoSalaRepository.listarOrganizadorIdsDaSala(salaId));
+            if (sala.getCriadoPor() != null) {
+                organizadores.add(sala.getCriadoPor().getId());
+            }
             List<FamiliaPerfilResponseDTO> items = list.stream()
-                .map(p -> FamiliaPerfilResponseDTO.valueOf(p, List.of(sala.getNome())))
+                .map(p -> {
+                    List<String> organiza = organizadores.contains(p.getUsuario().getId())
+                        ? List.of(sala.getNome())
+                        : List.of();
+                    return FamiliaPerfilResponseDTO.valueOf(p, List.of(sala.getNome()), organiza);
+                })
                 .toList();
             return PageResponse.of(items, safePage, safeSize, total);
         }
@@ -196,10 +205,14 @@ public class PortfolioServiceImpl implements PortfolioService {
         long total = portfolioRepository.contarFamiliaDoUsuario(solicitante.getId(), busca);
         List<FamiliaPerfilResponseDTO> items = list.stream()
             .map(p -> {
+                Long alvoId = p.getUsuario().getId();
                 List<String> comuns = participacaoSalaRepository.listarNomesSalasEmComum(
-                    solicitante.getId(), p.getUsuario().getId()
+                    solicitante.getId(), alvoId
                 );
-                return FamiliaPerfilResponseDTO.valueOf(p, comuns);
+                List<String> organiza = participacaoSalaRepository.listarNomesSalasEmComumOrganizadasPor(
+                    solicitante.getId(), alvoId
+                );
+                return FamiliaPerfilResponseDTO.valueOf(p, comuns, organiza);
             })
             .toList();
         return PageResponse.of(items, safePage, safeSize, total);
@@ -212,7 +225,8 @@ public class PortfolioServiceImpl implements PortfolioService {
         Portfolio portfolio = portfolioRepository.findByUsuarioId(usuarioId)
             .orElseThrow(() -> new ResourceNotFoundException("Perfil nao encontrado."));
         List<String> comuns = participacaoSalaRepository.listarNomesSalasEmComum(solicitante.getId(), usuarioId);
-        return FamiliaPerfilResponseDTO.valueOf(portfolio, comuns);
+        List<String> organiza = participacaoSalaRepository.listarNomesSalasEmComumOrganizadasPor(solicitante.getId(), usuarioId);
+        return FamiliaPerfilResponseDTO.valueOf(portfolio, comuns, organiza);
     }
 
     @Override

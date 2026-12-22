@@ -26,6 +26,7 @@ import jakarta.transaction.Transactional;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,6 +49,9 @@ public class SorteioServiceImpl implements SorteioService {
 
     @Inject
     AuditoriaService auditoriaService;
+
+    @Inject
+    HistoricoService historicoService;
 
     @Inject
     Event<SorteioConcluidoEvent> sorteioConcluidoEvent;
@@ -201,6 +205,34 @@ public class SorteioServiceImpl implements SorteioService {
 
     @Override
     @Transactional
+    public MeuSorteioResponseDTO revelarMeuSorteio(Long salaId, Usuario usuario) {
+        Sala sala = salaRepository.findAtivaById(salaId)
+            .orElseThrow(() -> new ResourceNotFoundException("Sala nao encontrada."));
+
+        if (!participacaoSalaRepository.existsAtivaBySalaEUsuario(salaId, usuario.getId())) {
+            throw new ForbiddenOperationException("Voce nao pertence a esta sala.");
+        }
+
+        if (sala.getStatus() != StatusSala.SORTEADA) {
+            throw new ConflictException("O sorteio desta sala ainda nao foi realizado.");
+        }
+
+        SorteioPar meuPar = sorteioParRepository.findAtivoPorSalaESorteador(salaId, usuario.getId())
+            .orElseThrow(() -> new ConflictException(
+                "Voce nao participou do sorteio atual desta sala (confirmacao nao realizada antes do sorteio)."
+            ));
+
+        // Idempotente: grava primeira_revelacao_em apenas na 1a vez (precisao de microssegundos compativel com PostgreSQL)
+        if (meuPar.getPrimeiraRevelacaoEm() == null) {
+            meuPar.setPrimeiraRevelacaoEm(OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS));
+        }
+
+        Portfolio portfolioSorteado = portfolioRepository.findByUsuarioId(meuPar.getSorteado().getId()).orElse(null);
+        return MeuSorteioResponseDTO.valueOf(sala, meuPar, portfolioSorteado);
+    }
+
+    @Override
+    @Transactional
     public SorteioAdminTodosResponseDTO consultarTodosAdmin(Long salaId, Integer rodada, Usuario admin) {
         Sala sala = salaRepository.findAtivaById(salaId)
             .orElseThrow(() -> new ResourceNotFoundException("Sala nao encontrada."));
@@ -247,6 +279,9 @@ public class SorteioServiceImpl implements SorteioService {
         sala.setNumeroRodada(novaRodada);
         sala.setStatus(StatusSala.SORTEADA);
         sala.setSorteadoEm(agora);
+
+        // Grava snapshot congelado no historico dentro da mesma transacao (ignora salas modo_teste)
+        historicoService.registrarSnapshotSorteio(sala, novaRodada, agora, entidades);
 
         // Contas ficticias do Modo de Teste nunca disparam e-mail SMTP real
         List<SorteioConcluidoEvent.DestinatarioSorteio> destinatarios = confirmados.stream()

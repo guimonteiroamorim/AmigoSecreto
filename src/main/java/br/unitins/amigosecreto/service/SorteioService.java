@@ -24,5 +24,7 @@ public interface SorteioService {
 
     MeuSorteioResponseDTO consultarMeuSorteio(Long salaId, Usuario usuario);
 
+    MeuSorteioResponseDTO revelarMeuSorteio(Long salaId, Usuario usuario);
+
     SorteioAdminTodosResponseDTO consultarTodosAdmin(Long salaId, Integer rodada, Usuario admin);
 }
